@@ -21,6 +21,9 @@ const translations = {
     'dashboard.pendingBills': 'Pending Bills',
     'dashboard.settledBills': 'Settled Bills',
     'dashboard.unsettledBills': 'Unsettled Bills',
+    'dashboard.fiveMonthSales': 'Sales - Last 5 Months',
+    'dashboard.fiveMonthSalesDesc': 'Monthly total of settled bills, after discount',
+    'dashboard.revenue': 'Revenue',
 
     // Order Status
     'status.pending': 'Pending',
@@ -171,6 +174,9 @@ const translations = {
     'dashboard.pendingBills': 'બાકી બિલ્સ',
     'dashboard.settledBills': 'ચૂકવેલા બિલ્સ',
     'dashboard.unsettledBills': 'બાકી બિલ્સ',
+    'dashboard.fiveMonthSales': 'વેચાણ - છેલ્લા 5 મહિના',
+    'dashboard.fiveMonthSalesDesc': 'ચૂકવેલા બિલ્સનો માસિક કુલ, ડિસ્કાઉન્ટ પછી',
+    'dashboard.revenue': 'આવક',
 
     // Order Status
     'status.pending': 'બાકી',

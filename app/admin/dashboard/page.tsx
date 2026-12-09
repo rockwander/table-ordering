@@ -177,7 +177,7 @@ function FCMDebugPanel() {
 }
 
 function DashboardContent() {
-  const { language } = useLanguage();
+  const { language, t } = useLanguage();
   const [loading, setLoading] = useState(true);
   const [activeNotifications, setActiveNotifications] = useState<BuzzerNotificationType[]>([]);
   const [notificationsEnabled, setNotificationsEnabled] = useState(false);
@@ -192,6 +192,7 @@ function DashboardContent() {
   });
   const [weeklyData, setWeeklyData] = useState<ChartData[]>([]);
   const [monthlyData, setMonthlyData] = useState<ChartData[]>([]);
+  const [fiveMonthData, setFiveMonthData] = useState<{ month: Date; revenue: number }[]>([]);
 
   // Track app visibility to prevent sound replay when returning to app
   useEffect(() => {
@@ -355,6 +356,35 @@ function DashboardContent() {
         });
       }
       setMonthlyData(monthlyChartData);
+
+      // Calculate last 5 months revenue (current month + 4 previous, post-discount bill totals).
+      // Paginate since Supabase caps each response at 1000 rows.
+      const fiveMonthStart = new Date(today.getFullYear(), today.getMonth() - 4, 1);
+      const fiveMonthBills: { settled_at: string; total: number }[] = [];
+      for (let from = 0; ; from += 1000) {
+        const { data, error } = await supabase
+          .from('bills')
+          .select('settled_at, total')
+          .gte('settled_at', fiveMonthStart.toISOString())
+          .order('settled_at', { ascending: true })
+          .range(from, from + 999);
+        if (error) throw error;
+        fiveMonthBills.push(...(data || []));
+        if (!data || data.length < 1000) break;
+      }
+
+      const fiveMonthChartData = Array.from({ length: 5 }, (_, i) => {
+        const month = new Date(today.getFullYear(), today.getMonth() - 4 + i, 1);
+        const nextMonth = new Date(month.getFullYear(), month.getMonth() + 1, 1);
+        const revenue = fiveMonthBills
+          .filter(bill => {
+            const billDate = new Date(bill.settled_at);
+            return billDate >= month && billDate < nextMonth;
+          })
+          .reduce((sum, bill) => sum + Number(bill.total), 0);
+        return { month, revenue };
+      });
+      setFiveMonthData(fiveMonthChartData);
 
     } catch (error) {
       console.error('Error fetching dashboard data:', error);
@@ -680,6 +710,57 @@ function DashboardContent() {
                   <Bar yAxisId="right" dataKey="orders" fill="#A68A64" name="Orders" />
                 </BarChart>
               </ResponsiveContainer>
+              ) : (
+                <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 300 }}>
+                  <Typography variant="body2" color="text.secondary">
+                    Loading chart data...
+                  </Typography>
+                </Box>
+              )}
+            </CardContent>
+          </Card>
+        </Grid>
+
+        {/* Last 5 Months Sales Chart */}
+        <Grid item xs={12}>
+          <Card>
+            <CardContent>
+              <Typography variant="h6" fontWeight={600} gutterBottom>
+                {t('dashboard.fiveMonthSales')}
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+                {t('dashboard.fiveMonthSalesDesc')}
+              </Typography>
+              {fiveMonthData.length > 0 ? (
+                <ResponsiveContainer width="100%" height={300}>
+                  <BarChart
+                    data={fiveMonthData.map(d => ({
+                      name: d.month.toLocaleDateString(language === 'gu' ? 'gu-IN' : 'en-IN', { month: 'short', year: '2-digit' }),
+                      revenue: d.revenue,
+                    }))}
+                    margin={{ top: 24 }}
+                  >
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="name" />
+                    <YAxis tickFormatter={(value: number) => `₹${(value / 1000).toFixed(0)}k`} />
+                    <Tooltip
+                      formatter={(value) => [`₹${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`, t('dashboard.revenue')]}
+                      cursor={{ fill: 'rgba(0, 0, 0, 0.04)' }}
+                    />
+                    <Bar
+                      dataKey="revenue"
+                      fill="#800020"
+                      radius={[4, 4, 0, 0]}
+                      maxBarSize={64}
+                      label={{
+                        position: 'top',
+                        fontSize: 12,
+                        fill: '#555',
+                        formatter: (value: unknown) => `₹${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`,
+                      }}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
               ) : (
                 <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 300 }}>
                   <Typography variant="body2" color="text.secondary">
