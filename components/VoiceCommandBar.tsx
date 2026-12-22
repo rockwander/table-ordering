@@ -1,7 +1,7 @@
 'use client';
 
-import React, { useState } from 'react';
-import { Alert, Box, Button, Chip, CircularProgress, IconButton, TextField, Typography } from '@mui/material';
+import React, { useEffect, useRef, useState } from 'react';
+import { Alert, Box, Button, Chip, CircularProgress, IconButton, LinearProgress, TextField, Typography } from '@mui/material';
 import MicIcon from '@mui/icons-material/Mic';
 import StopIcon from '@mui/icons-material/Stop';
 import SendIcon from '@mui/icons-material/Send';
@@ -30,7 +30,10 @@ export default function VoiceCommandBar({
 }: VoiceCommandBarProps) {
   const { language, t } = useLanguage();
   const { supported, recording, start, stop } = useVoiceRecorder();
-  const [processing, setProcessing] = useState(false);
+  // Where a spoken command is: preparing the recording, then waiting for the AI
+  const [stage, setStage] = useState<'idle' | 'preparing' | 'understanding'>('idle');
+  const processing = stage !== 'idle';
+  const awaitingRecordingRef = useRef(false);
   const [error, setError] = useState<string | null>(null);
   const [text, setText] = useState('');
   const [unresolved, setUnresolved] = useState<VoiceUnresolved[]>([]);
@@ -38,19 +41,33 @@ export default function VoiceCommandBar({
   const menuById = new Map(menu.map((item) => [item.id, item]));
   const getName = (item: VoiceMenuItem) => (language === 'gu' && item.gujarati_name ? item.gujarati_name : item.name);
 
+  const postVoiceOrder = async (body: object) => {
+    const { data: { session } } = await supabase.auth.getSession();
+    return fetch('/api/voice-order', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+  };
+
+  // Recording stopped (by tap or time limit): show progress while the audio is prepared
+  useEffect(() => {
+    if (!recording && awaitingRecordingRef.current) setStage('preparing');
+  }, [recording]);
+
+  // Warm the server's menu and AI prompt cache while staff are still deciding what to say
+  useEffect(() => {
+    postVoiceOrder({ warmup: true }).catch(() => {});
+  }, []);
+
   const sendCommand = async (payload: { audio?: string; mimeType?: string; text?: string }) => {
-    setProcessing(true);
+    setStage('understanding');
     setError(null);
     try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const response = await fetch('/api/voice-order', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
-        },
-        body: JSON.stringify({ ...payload, currentItems }),
-      });
+      const response = await postVoiceOrder({ ...payload, currentItems });
       const result: VoiceParseResult & { error?: string } = await response.json();
       if (!response.ok) throw new Error(result.error || 'Voice command failed');
 
@@ -64,7 +81,7 @@ export default function VoiceCommandBar({
       console.error('Voice command error:', err);
       setError(err.message || t('voice.failed'));
     } finally {
-      setProcessing(false);
+      setStage('idle');
     }
   };
 
@@ -76,14 +93,19 @@ export default function VoiceCommandBar({
     setError(null);
     try {
       const finished = await start();
-      const audio = await finished;
-      if (audio) {
-        await sendCommand({ audio, mimeType: 'audio/wav' });
+      awaitingRecordingRef.current = true;
+      const result = await finished;
+      awaitingRecordingRef.current = false;
+      if ('audio' in result) {
+        await sendCommand({ audio: result.audio, mimeType: 'audio/wav' });
       } else {
-        setError(t('voice.noAudio'));
+        setStage('idle');
+        setError(t(result.error === 'noSpeech' ? 'voice.noSpeech' : 'voice.noAudio'));
       }
     } catch (err) {
       console.error('Microphone error:', err);
+      awaitingRecordingRef.current = false;
+      setStage('idle');
       setError(t('voice.micDenied'));
     }
   };
@@ -122,7 +144,15 @@ export default function VoiceCommandBar({
         <TextField
           size="small"
           fullWidth
-          placeholder={recording ? t('voice.listening') : t('voice.placeholder')}
+          placeholder={
+            recording
+              ? t('voice.listening')
+              : stage === 'preparing'
+                ? t('voice.preparing')
+                : stage === 'understanding'
+                  ? t('voice.understanding')
+                  : t('voice.placeholder')
+          }
           value={text}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && !busy && handleText()}
@@ -132,6 +162,8 @@ export default function VoiceCommandBar({
           <SendIcon />
         </IconButton>
       </Box>
+
+      {processing && <LinearProgress sx={{ mt: 1, borderRadius: 1 }} />}
 
       {!supported && (
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
