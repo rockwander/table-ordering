@@ -41,6 +41,7 @@ import { getAppDiscount, getMrpAmount, isMrpItem } from '@/lib/discount';
 import { isNewOrder } from '@/lib/orderStatus';
 import CreateAdminOrderDialog from '@/components/CreateAdminOrderDialog';
 import EditOrderDialog from '@/components/EditOrderDialog';
+import VoiceEditBillDialog from '@/components/VoiceEditBillDialog';
 import { supabase } from '@/lib/supabase';
 import { Order, OrderStatus, BuzzerNotification as BuzzerNotificationType } from '@/types';
 import { useLanguage } from '@/contexts/LanguageContext';
@@ -52,6 +53,7 @@ import { LocalNotifications } from '@capacitor/local-notifications';
 import { PushNotifications } from '@capacitor/push-notifications';
 import AddIcon from '@mui/icons-material/Add';
 import EditIcon from '@mui/icons-material/Edit';
+import KeyboardVoiceIcon from '@mui/icons-material/KeyboardVoice';
 import { jsPDF } from 'jspdf';
 
 const statusLabels: Record<OrderStatus, string> = {
@@ -118,6 +120,8 @@ function LiveOrdersContent() {
   const [createOrderDialogOpen, setCreateOrderDialogOpen] = useState(false);
   const [editOrderDialogOpen, setEditOrderDialogOpen] = useState(false);
   const [editingOrderId, setEditingOrderId] = useState<string | null>(null);
+  // Bill being edited by voice; undefined when closed, table_number (null for admin) when open
+  const [voiceBillTable, setVoiceBillTable] = useState<string | number | null | undefined>(undefined);
 
   // Use refs to avoid stale closures in real-time subscriptions
   const isAppActiveRef = useRef(isAppActive);
@@ -1007,6 +1011,19 @@ function LiveOrdersContent() {
                 </Box>
               </AccordionSummary>
               <AccordionDetails>
+                {selectedTab !== 2 && (
+                  <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
+                    <Button
+                      variant="outlined"
+                      size="small"
+                      startIcon={<KeyboardVoiceIcon />}
+                      onClick={() => setVoiceBillTable(bill.table_number)}
+                    >
+                      {t('voice.editBill')}
+                    </Button>
+                  </Box>
+                )}
+
                 {/* Orders in this bill */}
                 {bill.orders.map((order, index) => {
                   // In the New Orders tab, hide accepted orders unless the toggle is on
@@ -1233,6 +1250,17 @@ function LiveOrdersContent() {
         onOrderCreated={() => {
           fetchBills(); // Refresh the bills list
           setCreateOrderDialogOpen(false);
+        }}
+      />
+
+      {/* Voice Edit Bill Dialog */}
+      <VoiceEditBillDialog
+        open={voiceBillTable !== undefined}
+        tableNumber={voiceBillTable ?? null}
+        onClose={() => setVoiceBillTable(undefined)}
+        onCommitted={() => {
+          fetchBills();
+          setVoiceBillTable(undefined);
         }}
       />
 

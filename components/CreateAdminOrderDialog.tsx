@@ -26,6 +26,8 @@ import CloseIcon from '@mui/icons-material/Close';
 import { supabase } from '@/lib/supabase';
 import { useLanguage } from '@/contexts/LanguageContext';
 import MrpNote from '@/components/MrpNote';
+import VoiceCommandBar from '@/components/VoiceCommandBar';
+import { applyOperations, getCurrentItemsForPrompt, PreviewOrder, VoiceOperation } from '@/lib/voiceOrder';
 
 interface MenuItem {
   id: string;
@@ -68,6 +70,8 @@ export default function CreateAdminOrderDialog({
   const [cart, setCart] = useState<CartItem[]>([]);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Cart snapshots before each voice command, for undo
+  const [voiceHistory, setVoiceHistory] = useState<{ cart: CartItem[]; transcript: string }[]>([]);
 
   // Helper function to get name in current language
   const getName = (item: { name: string; gujarati_name?: string | null }) => {
@@ -160,6 +164,52 @@ export default function CreateAdminOrderDialog({
     setCart(cart.map((item, i) => (i === index ? { ...item, special_instructions: instructions } : item)));
   };
 
+  // The cart as a single new order, so voice commands share the bill edit logic
+  const cartAsOrder = (): PreviewOrder[] =>
+    cart.length === 0
+      ? []
+      : [{
+          key: 'new-order',
+          id: null,
+          status: null,
+          orderNumber: 1,
+          created_at: null,
+          storedSubtotal: 0,
+          lines: cart.map((item, index) => ({
+            key: `cart-${index}`,
+            id: null,
+            menu_item_id: item.menuItem.id,
+            name: item.menuItem.name,
+            gujarati_name: item.menuItem.gujarati_name,
+            price: item.menuItem.price,
+            is_mrp: Boolean(item.menuItem.is_mrp),
+            quantity: item.quantity,
+            originalQuantity: 0,
+            special_instructions: item.special_instructions || null,
+          })),
+        }];
+
+  const applyVoiceOperations = (operations: VoiceOperation[], transcript: string) => {
+    const menuById = new Map(menuItems.map((item) => [item.id, item]));
+    const [order] = applyOperations(cartAsOrder(), operations, menuItems);
+    const nextCart = (order?.lines || [])
+      .filter((line) => line.quantity > 0 && line.menu_item_id && menuById.has(line.menu_item_id))
+      .map((line) => ({
+        menuItem: menuById.get(line.menu_item_id!)!,
+        quantity: line.quantity,
+        special_instructions: line.special_instructions || '',
+      }));
+    setVoiceHistory([...voiceHistory, { cart, transcript }]);
+    setCart(nextCart);
+  };
+
+  const undoVoice = () => {
+    const last = voiceHistory[voiceHistory.length - 1];
+    if (!last) return;
+    setCart(last.cart);
+    setVoiceHistory(voiceHistory.slice(0, -1));
+  };
+
   const calculateTotal = () => {
     return cart.reduce((sum, item) => sum + (item.menuItem.price * item.quantity), 0);
   };
@@ -222,6 +272,7 @@ export default function CreateAdminOrderDialog({
 
   const handleClose = () => {
     setCart([]);
+    setVoiceHistory([]);
     setSelectedCategory(null);
     setError(null);
     onClose();
@@ -250,6 +301,15 @@ export default function CreateAdminOrderDialog({
             <CircularProgress />
           </Box>
         ) : (
+          <>
+          <VoiceCommandBar
+            menu={menuItems}
+            currentItems={getCurrentItemsForPrompt(cartAsOrder())}
+            commands={voiceHistory.map((h) => h.transcript)}
+            onOperations={applyVoiceOperations}
+            onUndo={undoVoice}
+            disabled={creating}
+          />
           <Grid container spacing={2}>
             {/* Left Side: Menu Items */}
             <Grid item xs={12} md={7}>
@@ -422,11 +482,15 @@ export default function CreateAdminOrderDialog({
                   </Typography>
                 </Box>
                 <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
+                  {t('voice.previewNotSaved')}
+                </Typography>
+                <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
                   Note: Discounts are applied at bill settlement, not on individual orders
                 </Typography>
               </Box>
             </Grid>
           </Grid>
+          </>
         )}
 
         {error && (
