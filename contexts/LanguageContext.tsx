@@ -97,6 +97,7 @@ const translations = {
     // Admin Order
     'adminOrder.createOrder': 'Create Order',
     'adminOrder.adminOrder': 'Admin Order',
+    'adminOrder.assignTo': 'Assign order to',
     'adminOrder.orderItems': 'Order Items',
     'adminOrder.noItems': 'No items added yet',
     'adminOrder.specialInstructions': 'Special instructions (optional)',
@@ -280,6 +281,7 @@ const translations = {
     // Admin Order
     'adminOrder.createOrder': 'ઓર્ડર બનાવો',
     'adminOrder.adminOrder': 'એડમિન ઓર્ડર',
+    'adminOrder.assignTo': 'ઓર્ડર આને સોંપો',
     'adminOrder.orderItems': 'ઓર્ડર વસ્તુઓ',
     'adminOrder.noItems': 'હજી સુધી કોઈ વસ્તુઓ ઉમેરાયેલ નથી',
     'adminOrder.specialInstructions': 'વિશેષ સૂચનાઓ (વૈકલ્પિક)',

@@ -16,6 +16,8 @@ import {
   Divider,
   CircularProgress,
   Alert,
+  MenuItem as SelectOption,
+  Select,
 } from '@mui/material';
 import AddIcon from '@mui/icons-material/Add';
 import RemoveIcon from '@mui/icons-material/Remove';
@@ -68,6 +70,9 @@ export default function CreateAdminOrderDialog({
   const [cart, setCart] = useState<CartItem[]>([]);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [tables, setTables] = useState<string[]>([]);
+  // Empty string is an admin order (table_number NULL); otherwise the table's number
+  const [tableNumber, setTableNumber] = useState('');
   // Cart snapshots before each voice command, for undo
   const [voiceHistory, setVoiceHistory] = useState<{ cart: CartItem[]; transcript: string }[]>([]);
 
@@ -108,6 +113,20 @@ export default function CreateAdminOrderDialog({
 
       setCategories(categoriesData || []);
       setMenuItems(itemsData || []);
+
+      // Active tables for the assign dropdown; numbers first in numeric order, then named tables
+      const { data: tablesData, error: tablesError } = await supabase
+        .from('tables')
+        .select('table_number')
+        .eq('is_active', true);
+
+      if (tablesError) throw tablesError;
+
+      setTables(
+        (tablesData || [])
+          .map((table) => String(table.table_number))
+          .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
+      );
     } catch (err: any) {
       console.error('Error fetching menu data:', err);
       setError(err.message);
@@ -224,7 +243,7 @@ export default function CreateAdminOrderDialog({
       const { data: orderData, error: orderError } = await supabase
         .from('orders')
         .insert({
-          table_number: null, // NULL indicates admin order
+          table_number: tableNumber || null, // NULL indicates admin order; a table makes it visible to diners on that table's QR
           subtotal: subtotal,
           total: total,
           status: 'confirmed', // Admin orders start as confirmed
@@ -266,6 +285,7 @@ export default function CreateAdminOrderDialog({
   const handleClose = () => {
     setCart([]);
     setVoiceHistory([]);
+    setTableNumber('');
     setError(null);
     onClose();
   };
@@ -273,13 +293,31 @@ export default function CreateAdminOrderDialog({
   return (
     <Dialog open={open} onClose={handleClose} maxWidth="md" fullWidth>
       <DialogTitle>
-        <Box display="flex" justifyContent="space-between" alignItems="center">
+        <Box display="flex" justifyContent="space-between" alignItems="center" gap={1}>
           <Typography variant="h6" fontWeight={700}>
             {t('adminOrder.createOrder') || 'Create Admin Order'}
           </Typography>
-          <IconButton onClick={handleClose} size="small">
-            <CloseIcon />
-          </IconButton>
+          <Box display="flex" alignItems="center" gap={1}>
+            <Select
+              size="small"
+              value={tableNumber}
+              onChange={(e) => setTableNumber(e.target.value)}
+              displayEmpty
+              disabled={creating}
+              inputProps={{ 'aria-label': t('adminOrder.assignTo') }}
+              sx={{ minWidth: 140 }}
+            >
+              <SelectOption value="">{t('adminOrder.adminOrder')}</SelectOption>
+              {tables.map((table) => (
+                <SelectOption key={table} value={table}>
+                  {t('table.number')} {table}
+                </SelectOption>
+              ))}
+            </Select>
+            <IconButton onClick={handleClose} size="small">
+              <CloseIcon />
+            </IconButton>
+          </Box>
         </Box>
       </DialogTitle>
 
