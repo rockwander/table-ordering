@@ -10,11 +10,9 @@ import {
   TextField,
   Box,
   Typography,
-  Grid,
   Card,
   CardContent,
   IconButton,
-  Chip,
   Divider,
   CircularProgress,
   Alert,
@@ -27,6 +25,7 @@ import { supabase } from '@/lib/supabase';
 import { useLanguage } from '@/contexts/LanguageContext';
 import MrpNote from '@/components/MrpNote';
 import VoiceCommandBar from '@/components/VoiceCommandBar';
+import ManualMenuPicker from '@/components/ManualMenuPicker';
 import { applyOperations, getCurrentItemsForPrompt, PreviewOrder, VoiceOperation } from '@/lib/voiceOrder';
 
 interface MenuItem {
@@ -66,7 +65,6 @@ export default function CreateAdminOrderDialog({
   const [loading, setLoading] = useState(false);
   const [categories, setCategories] = useState<Category[]>([]);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
-  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -110,11 +108,6 @@ export default function CreateAdminOrderDialog({
 
       setCategories(categoriesData || []);
       setMenuItems(itemsData || []);
-
-      // Auto-select first category
-      if (categoriesData && categoriesData.length > 0) {
-        setSelectedCategory(categoriesData[0].id);
-      }
     } catch (err: any) {
       console.error('Error fetching menu data:', err);
       setError(err.message);
@@ -273,14 +266,9 @@ export default function CreateAdminOrderDialog({
   const handleClose = () => {
     setCart([]);
     setVoiceHistory([]);
-    setSelectedCategory(null);
     setError(null);
     onClose();
   };
-
-  const filteredMenuItems = selectedCategory
-    ? menuItems.filter(item => item.category_id === selectedCategory)
-    : menuItems;
 
   return (
     <Dialog open={open} onClose={handleClose} maxWidth="md" fullWidth>
@@ -302,111 +290,23 @@ export default function CreateAdminOrderDialog({
           </Box>
         ) : (
           <>
-          <VoiceCommandBar
-            menu={menuItems}
-            currentItems={getCurrentItemsForPrompt(cartAsOrder())}
-            commands={voiceHistory.map((h) => h.transcript)}
-            onOperations={applyVoiceOperations}
-            onUndo={undoVoice}
-            disabled={creating}
-          />
-          <Grid container spacing={2}>
-            {/* Left Side: Menu Items */}
-            <Grid item xs={12} md={7}>
-              {/* Category Tabs */}
-              <Box sx={{ mb: 2, display: 'flex', gap: 1, flexWrap: 'wrap' }}>
-                {categories.map((category) => (
-                  <Chip
-                    key={category.id}
-                    label={getName(category)}
-                    onClick={() => setSelectedCategory(category.id)}
-                    color={selectedCategory === category.id ? 'primary' : 'default'}
-                    variant={selectedCategory === category.id ? 'filled' : 'outlined'}
-                  />
-                ))}
-              </Box>
+            <VoiceCommandBar
+              menu={menuItems}
+              currentItems={getCurrentItemsForPrompt(cartAsOrder())}
+              commands={voiceHistory.map((h) => h.transcript)}
+              onOperations={applyVoiceOperations}
+              onUndo={undoVoice}
+              disabled={creating}
+            />
+            <ManualMenuPicker
+              categories={categories}
+              menuItems={menuItems}
+              getQuantity={getCartQuantity}
+              onChange={changeMenuItemQuantity}
+              disabled={creating}
+            />
 
-              {/* Menu Items Grid */}
-              <Box sx={{ maxHeight: 400, overflowY: 'auto' }}>
-                <Grid container spacing={1}>
-                  {filteredMenuItems.map((item) => (
-                    <Grid item xs={6} key={item.id}>
-                      <Card
-                        variant="outlined"
-                        sx={{
-                          cursor: getCartQuantity(item.id) === 0 ? 'pointer' : 'default',
-                          '&:hover': { boxShadow: 2 },
-                          height: '100%',
-                          borderColor: getCartQuantity(item.id) > 0 ? 'primary.main' : undefined,
-                        }}
-                        onClick={() => {
-                          if (getCartQuantity(item.id) === 0) addToCart(item);
-                        }}
-                      >
-                        <CardContent>
-                          <Typography variant="body2" fontWeight={600} gutterBottom>
-                            {getName(item)}
-                          </Typography>
-                          <Typography variant="h6" color="primary" fontWeight={700}>
-                            ₹{item.price}
-                          </Typography>
-                          {item.is_mrp && <MrpNote />}
-                          {getCartQuantity(item.id) === 0 ? (
-                            <Button
-                              size="small"
-                              startIcon={<AddIcon />}
-                              fullWidth
-                              variant="outlined"
-                              sx={{ mt: 1 }}
-                            >
-                              Add
-                            </Button>
-                          ) : (
-                            <Box
-                              sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', mt: 1 }}
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <IconButton
-                                size="small"
-                                onClick={() => changeMenuItemQuantity(item, -1)}
-                                sx={{
-                                  bgcolor: 'primary.main',
-                                  color: 'white',
-                                  '&:hover': { bgcolor: 'primary.dark' },
-                                  width: 30,
-                                  height: 30,
-                                }}
-                              >
-                                <RemoveIcon fontSize="small" />
-                              </IconButton>
-                              <Typography variant="body1" fontWeight={700} sx={{ minWidth: 32, textAlign: 'center' }}>
-                                {getCartQuantity(item.id)}
-                              </Typography>
-                              <IconButton
-                                size="small"
-                                onClick={() => changeMenuItemQuantity(item, 1)}
-                                sx={{
-                                  bgcolor: 'primary.main',
-                                  color: 'white',
-                                  '&:hover': { bgcolor: 'primary.dark' },
-                                  width: 30,
-                                  height: 30,
-                                }}
-                              >
-                                <AddIcon fontSize="small" />
-                              </IconButton>
-                            </Box>
-                          )}
-                        </CardContent>
-                      </Card>
-                    </Grid>
-                  ))}
-                </Grid>
-              </Box>
-            </Grid>
-
-            {/* Right Side: Cart */}
-            <Grid item xs={12} md={5}>
+            <Box>
               <Typography variant="subtitle1" fontWeight={600} gutterBottom>
                 {t('adminOrder.orderItems') || 'Order Items'} ({cart.length})
               </Typography>
@@ -488,8 +388,7 @@ export default function CreateAdminOrderDialog({
                   Note: Discounts are applied at bill settlement, not on individual orders
                 </Typography>
               </Box>
-            </Grid>
-          </Grid>
+            </Box>
           </>
         )}
 

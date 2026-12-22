@@ -142,6 +142,10 @@ const translations = {
     'voice.emptyBill': 'This bill has no open orders. Speak a command to add items.',
     'voice.commit': 'Commit Changes',
 
+    // Manual item picker
+    'manual.addManually': 'Add Manually',
+    'manual.add': 'Add',
+
     // Common
     'common.cancel': 'Cancel',
 
@@ -320,6 +324,10 @@ const translations = {
     'voice.orderNumber': 'ઓર્ડર',
     'voice.emptyBill': 'આ બિલમાં કોઈ ખુલ્લા ઓર્ડર નથી. વસ્તુઓ ઉમેરવા કમાન્ડ બોલો.',
     'voice.commit': 'ફેરફારો કમિટ કરો',
+
+    // Manual item picker
+    'manual.addManually': 'જાતે ઉમેરો',
+    'manual.add': 'ઉમેરો',
 
     // Common
     'common.cancel': 'રદ કરો',

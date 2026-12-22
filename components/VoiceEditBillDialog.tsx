@@ -26,6 +26,7 @@ import { supabase } from '@/lib/supabase';
 import { useLanguage } from '@/contexts/LanguageContext';
 import MrpNote from '@/components/MrpNote';
 import VoiceCommandBar from '@/components/VoiceCommandBar';
+import ManualMenuPicker from '@/components/ManualMenuPicker';
 import {
   applyOperations,
   getCurrentItemsForPrompt,
@@ -78,7 +79,8 @@ export default function VoiceEditBillDialog({ open, tableNumber, onClose, onComm
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [base, setBase] = useState<PreviewOrder[]>([]);
-  const [menu, setMenu] = useState<VoiceMenuItem[]>([]);
+  const [menu, setMenu] = useState<(VoiceMenuItem & { category_id: string | null })[]>([]);
+  const [categories, setCategories] = useState<{ id: string; name: string; gujarati_name?: string | null }[]>([]);
   const [commands, setCommands] = useState<{ operations: VoiceOperation[]; transcript: string }[]>([]);
   const [applyDiscount, setApplyDiscount] = useState(true);
 
@@ -97,13 +99,20 @@ export default function VoiceEditBillDialog({ open, tableNumber, onClose, onComm
   const loadData = async () => {
     setLoading(true);
     try {
-      const [orders, menuResult] = await Promise.all([
+      const [orders, menuResult, categoriesResult] = await Promise.all([
         fetchBillOrders(tableNumber),
-        supabase.from('menu_items').select('id, name, gujarati_name, price, is_mrp').eq('is_available', true).order('name'),
+        supabase
+          .from('menu_items')
+          .select('id, name, gujarati_name, price, is_mrp, category_id')
+          .eq('is_available', true)
+          .order('display_order'),
+        supabase.from('categories').select('*').order('display_order'),
       ]);
       if (menuResult.error) throw menuResult.error;
+      if (categoriesResult.error) throw categoriesResult.error;
       setBase(orders);
       setMenu(menuResult.data || []);
+      setCategories(categoriesResult.data || []);
     } catch (err: any) {
       console.error('Error loading bill:', err);
       setError(err.message);
@@ -119,6 +128,22 @@ export default function VoiceEditBillDialog({ open, tableNumber, onClose, onComm
   const summary = getPreviewSummary(preview, applyDiscount);
   const originalSummary = getPreviewSummary(base, applyDiscount);
   const hasChanges = preview.some((order) => getOrderChange(order) !== 'unchanged');
+
+  const addCommand = (operations: VoiceOperation[], transcript: string) =>
+    setCommands([...commands, { operations, transcript }]);
+
+  const getBillQuantity = (menuItemId: string) =>
+    preview.reduce(
+      (sum, order) => sum + order.lines.filter((l) => l.menu_item_id === menuItemId).reduce((s, l) => s + l.quantity, 0),
+      0
+    );
+
+  // Manual taps go through the same operations as voice, so placement and undo behave the same
+  const handleManualChange = (item: VoiceMenuItem, delta: number) =>
+    addCommand(
+      [{ action: delta > 0 ? 'add' : 'remove', menu_item_id: item.id, quantity: Math.abs(delta) }],
+      `${delta > 0 ? '+' : '−'}${Math.abs(delta)} ${getName(item)}`
+    );
 
   const handleCommit = async () => {
     setCommitting(true);
@@ -260,8 +285,16 @@ export default function VoiceEditBillDialog({ open, tableNumber, onClose, onComm
               menu={menu}
               currentItems={getCurrentItemsForPrompt(preview)}
               commands={commands.map((c) => c.transcript)}
-              onOperations={(operations, transcript) => setCommands([...commands, { operations, transcript }])}
+              onOperations={addCommand}
               onUndo={() => setCommands(commands.slice(0, -1))}
+              disabled={committing}
+            />
+
+            <ManualMenuPicker
+              categories={categories}
+              menuItems={menu}
+              getQuantity={getBillQuantity}
+              onChange={handleManualChange}
               disabled={committing}
             />
 

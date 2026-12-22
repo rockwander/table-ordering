@@ -19,6 +19,7 @@ import {
   AccordionSummary,
   AccordionDetails,
   IconButton,
+  Tooltip,
   Tabs,
   Tab,
   Chip,
@@ -982,6 +983,21 @@ function LiveOrdersContent() {
                     <Typography variant="body1" fontWeight={600}>
                       {bill.orders.length} {bill.orders.length !== 1 ? t('liveOrders.orders') : t('liveOrders.order')}
                     </Typography>
+                    {selectedTab !== 2 && (
+                      <Tooltip title={t('voice.editBill')}>
+                        <IconButton
+                          size="small"
+                          color="primary"
+                          aria-label={t('voice.editBill')}
+                          onClick={(e) => {
+                            e.stopPropagation(); // Don't toggle the accordion
+                            setVoiceBillTable(bill.table_number);
+                          }}
+                        >
+                          <KeyboardVoiceIcon fontSize="small" />
+                        </IconButton>
+                      </Tooltip>
+                    )}
                   </Box>
                   <Box sx={{ textAlign: 'right' }}>
                     {selectedTab === 1 && (
@@ -1011,19 +1027,6 @@ function LiveOrdersContent() {
                 </Box>
               </AccordionSummary>
               <AccordionDetails>
-                {selectedTab !== 2 && (
-                  <Box sx={{ display: 'flex', justifyContent: 'flex-end', mb: 2 }}>
-                    <Button
-                      variant="outlined"
-                      size="small"
-                      startIcon={<KeyboardVoiceIcon />}
-                      onClick={() => setVoiceBillTable(bill.table_number)}
-                    >
-                      {t('voice.editBill')}
-                    </Button>
-                  </Box>
-                )}
-
                 {/* Orders in this bill */}
                 {bill.orders.map((order, index) => {
                   // In the New Orders tab, hide accepted orders unless the toggle is on
