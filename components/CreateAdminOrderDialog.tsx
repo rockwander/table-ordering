@@ -40,12 +40,6 @@ interface MenuItem {
   is_mrp?: boolean;
 }
 
-interface Category {
-  id: string;
-  name: string;
-  gujarati_name?: string | null;
-}
-
 interface CartItem {
   menuItem: MenuItem;
   quantity: number;
@@ -64,8 +58,7 @@ export default function CreateAdminOrderDialog({
   onOrderCreated,
 }: CreateAdminOrderDialogProps) {
   const { language, t } = useLanguage();
-  const [loading, setLoading] = useState(false);
-  const [categories, setCategories] = useState<Category[]>([]);
+  const [menuLoading, setMenuLoading] = useState(false);
   const [menuItems, setMenuItems] = useState<MenuItem[]>([]);
   const [cart, setCart] = useState<CartItem[]>([]);
   const [creating, setCreating] = useState(false);
@@ -84,7 +77,8 @@ export default function CreateAdminOrderDialog({
     return item.name;
   };
 
-  // Load categories and menu items
+  // Load menu items and tables in the background; the dialog opens immediately.
+  // Categories are loaded by the manual picker when it is first expanded.
   useEffect(() => {
     if (open) {
       fetchData();
@@ -92,38 +86,27 @@ export default function CreateAdminOrderDialog({
   }, [open]);
 
   const fetchData = async () => {
-    setLoading(true);
+    setMenuLoading(true);
     try {
-      // Fetch categories
-      const { data: categoriesData, error: categoriesError } = await supabase
-        .from('categories')
-        .select('*')
-        .order('display_order');
+      const [itemsResult, tablesResult] = await Promise.all([
+        supabase
+          .from('menu_items')
+          .select('*')
+          .eq('is_available', true)
+          .order('display_order'),
+        supabase
+          .from('tables')
+          .select('table_number')
+          .eq('is_active', true),
+      ]);
 
-      if (categoriesError) throw categoriesError;
+      if (itemsResult.error) throw itemsResult.error;
+      if (tablesResult.error) throw tablesResult.error;
 
-      // Fetch menu items
-      const { data: itemsData, error: itemsError } = await supabase
-        .from('menu_items')
-        .select('*')
-        .eq('is_available', true)
-        .order('display_order');
-
-      if (itemsError) throw itemsError;
-
-      setCategories(categoriesData || []);
-      setMenuItems(itemsData || []);
-
-      // Active tables for the assign dropdown; numbers first in numeric order, then named tables
-      const { data: tablesData, error: tablesError } = await supabase
-        .from('tables')
-        .select('table_number')
-        .eq('is_active', true);
-
-      if (tablesError) throw tablesError;
-
+      setMenuItems(itemsResult.data || []);
+      // Numbers first in numeric order, then named tables
       setTables(
-        (tablesData || [])
+        (tablesResult.data || [])
           .map((table) => String(table.table_number))
           .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
       );
@@ -131,7 +114,7 @@ export default function CreateAdminOrderDialog({
       console.error('Error fetching menu data:', err);
       setError(err.message);
     } finally {
-      setLoading(false);
+      setMenuLoading(false);
     }
   };
 
@@ -322,113 +305,105 @@ export default function CreateAdminOrderDialog({
       </DialogTitle>
 
       <DialogContent dividers>
-        {loading ? (
-          <Box display="flex" justifyContent="center" py={4}>
-            <CircularProgress />
-          </Box>
-        ) : (
-          <>
-            <VoiceCommandBar
-              menu={menuItems}
-              currentItems={getCurrentItemsForPrompt(cartAsOrder())}
-              commands={voiceHistory.map((h) => h.transcript)}
-              onOperations={applyVoiceOperations}
-              onUndo={undoVoice}
-              disabled={creating}
-            />
-            <ManualMenuPicker
-              categories={categories}
-              menuItems={menuItems}
-              getQuantity={getCartQuantity}
-              onChange={changeMenuItemQuantity}
-              disabled={creating}
-            />
+        <VoiceCommandBar
+          menu={menuItems}
+          currentItems={getCurrentItemsForPrompt(cartAsOrder())}
+          commands={voiceHistory.map((h) => h.transcript)}
+          onOperations={applyVoiceOperations}
+          onUndo={undoVoice}
+          disabled={creating || menuItems.length === 0}
+        />
+        <ManualMenuPicker
+          menuLoading={menuLoading}
+          menuItems={menuItems}
+          getQuantity={getCartQuantity}
+          onChange={changeMenuItemQuantity}
+          disabled={creating}
+        />
 
-            <Box>
-              <Typography variant="subtitle1" fontWeight={600} gutterBottom>
-                {t('adminOrder.orderItems') || 'Order Items'} ({cart.length})
-              </Typography>
+        <Box>
+          <Typography variant="subtitle1" fontWeight={600} gutterBottom>
+            {t('adminOrder.orderItems') || 'Order Items'} ({cart.length})
+          </Typography>
 
-              {cart.length === 0 ? (
-                <Alert severity="info">
-                  {t('adminOrder.noItems') || 'No items added yet'}
-                </Alert>
-              ) : (
-                <Box sx={{ maxHeight: 400, overflowY: 'auto' }}>
-                  {cart.map((item, index) => (
-                    <Card key={index} variant="outlined" sx={{ mb: 1 }}>
-                      <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
-                        <Box display="flex" justifyContent="space-between" alignItems="start">
-                          <Box flex={1}>
-                            <Typography variant="body2" fontWeight={600}>
-                              {getName(item.menuItem)}
-                            </Typography>
-                            <Typography variant="caption" color="text.secondary">
-                              ₹{item.menuItem.price} × {item.quantity} = ₹{(item.menuItem.price * item.quantity).toFixed(2)}
-                            </Typography>
-                            {item.menuItem.is_mrp && <MrpNote />}
-                          </Box>
-                          <Box display="flex" alignItems="center" gap={0.5}>
-                            <IconButton
-                              size="small"
-                              onClick={() => updateQuantity(index, -1)}
-                            >
-                              <RemoveIcon fontSize="small" />
-                            </IconButton>
-                            <Typography variant="body2" fontWeight={600} sx={{ minWidth: 20, textAlign: 'center' }}>
-                              {item.quantity}
-                            </Typography>
-                            <IconButton
-                              size="small"
-                              onClick={() => updateQuantity(index, 1)}
-                            >
-                              <AddIcon fontSize="small" />
-                            </IconButton>
-                            <IconButton
-                              size="small"
-                              color="error"
-                              onClick={() => removeFromCart(index)}
-                            >
-                              <DeleteIcon fontSize="small" />
-                            </IconButton>
-                          </Box>
-                        </Box>
-                        <TextField
-                          fullWidth
+          {cart.length === 0 ? (
+            <Alert severity="info">
+              {t('adminOrder.noItems') || 'No items added yet'}
+            </Alert>
+          ) : (
+            <Box sx={{ maxHeight: 400, overflowY: 'auto' }}>
+              {cart.map((item, index) => (
+                <Card key={index} variant="outlined" sx={{ mb: 1 }}>
+                  <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
+                    <Box display="flex" justifyContent="space-between" alignItems="start">
+                      <Box flex={1}>
+                        <Typography variant="body2" fontWeight={600}>
+                          {getName(item.menuItem)}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          ₹{item.menuItem.price} × {item.quantity} = ₹{(item.menuItem.price * item.quantity).toFixed(2)}
+                        </Typography>
+                        {item.menuItem.is_mrp && <MrpNote />}
+                      </Box>
+                      <Box display="flex" alignItems="center" gap={0.5}>
+                        <IconButton
                           size="small"
-                          placeholder={t('adminOrder.specialInstructions') || 'Special instructions (optional)'}
-                          value={item.special_instructions}
-                          onChange={(e) => updateInstructions(index, e.target.value)}
-                          sx={{ mt: 1 }}
-                        />
-                      </CardContent>
-                    </Card>
-                  ))}
-                </Box>
-              )}
-
-              <Divider sx={{ my: 2 }} />
-
-              {/* Cart Summary */}
-              <Box>
-                <Box display="flex" justifyContent="space-between">
-                  <Typography variant="h6" fontWeight={700}>
-                    {t('bill.total') || 'Total'}:
-                  </Typography>
-                  <Typography variant="h6" fontWeight={700} color="primary">
-                    ₹{calculateTotal().toFixed(2)}
-                  </Typography>
-                </Box>
-                <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
-                  {t('voice.previewNotSaved')}
-                </Typography>
-                <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
-                  Note: Discounts are applied at bill settlement, not on individual orders
-                </Typography>
-              </Box>
+                          onClick={() => updateQuantity(index, -1)}
+                        >
+                          <RemoveIcon fontSize="small" />
+                        </IconButton>
+                        <Typography variant="body2" fontWeight={600} sx={{ minWidth: 20, textAlign: 'center' }}>
+                          {item.quantity}
+                        </Typography>
+                        <IconButton
+                          size="small"
+                          onClick={() => updateQuantity(index, 1)}
+                        >
+                          <AddIcon fontSize="small" />
+                        </IconButton>
+                        <IconButton
+                          size="small"
+                          color="error"
+                          onClick={() => removeFromCart(index)}
+                        >
+                          <DeleteIcon fontSize="small" />
+                        </IconButton>
+                      </Box>
+                    </Box>
+                    <TextField
+                      fullWidth
+                      size="small"
+                      placeholder={t('adminOrder.specialInstructions') || 'Special instructions (optional)'}
+                      value={item.special_instructions}
+                      onChange={(e) => updateInstructions(index, e.target.value)}
+                      sx={{ mt: 1 }}
+                    />
+                  </CardContent>
+                </Card>
+              ))}
             </Box>
-          </>
-        )}
+          )}
+
+          <Divider sx={{ my: 2 }} />
+
+          {/* Cart Summary */}
+          <Box>
+            <Box display="flex" justifyContent="space-between">
+              <Typography variant="h6" fontWeight={700}>
+                {t('bill.total') || 'Total'}:
+              </Typography>
+              <Typography variant="h6" fontWeight={700} color="primary">
+                ₹{calculateTotal().toFixed(2)}
+              </Typography>
+            </Box>
+            <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
+              {t('voice.previewNotSaved')}
+            </Typography>
+            <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: 'block' }}>
+              Note: Discounts are applied at bill settlement, not on individual orders
+            </Typography>
+          </Box>
+        </Box>
 
         {error && (
           <Alert severity="error" sx={{ mt: 2 }}>

@@ -80,7 +80,6 @@ export default function VoiceEditBillDialog({ open, tableNumber, onClose, onComm
   const [notice, setNotice] = useState<string | null>(null);
   const [base, setBase] = useState<PreviewOrder[]>([]);
   const [menu, setMenu] = useState<(VoiceMenuItem & { category_id: string | null })[]>([]);
-  const [categories, setCategories] = useState<{ id: string; name: string; gujarati_name?: string | null }[]>([]);
   const [commands, setCommands] = useState<{ operations: VoiceOperation[]; transcript: string }[]>([]);
   const [applyDiscount, setApplyDiscount] = useState(true);
 
@@ -99,20 +98,17 @@ export default function VoiceEditBillDialog({ open, tableNumber, onClose, onComm
   const loadData = async () => {
     setLoading(true);
     try {
-      const [orders, menuResult, categoriesResult] = await Promise.all([
+      const [orders, menuResult] = await Promise.all([
         fetchBillOrders(tableNumber),
         supabase
           .from('menu_items')
           .select('id, name, gujarati_name, price, is_mrp, category_id')
           .eq('is_available', true)
           .order('display_order'),
-        supabase.from('categories').select('*').order('display_order'),
       ]);
       if (menuResult.error) throw menuResult.error;
-      if (categoriesResult.error) throw categoriesResult.error;
       setBase(orders);
       setMenu(menuResult.data || []);
-      setCategories(categoriesResult.data || []);
     } catch (err: any) {
       console.error('Error loading bill:', err);
       setError(err.message);
@@ -291,7 +287,6 @@ export default function VoiceEditBillDialog({ open, tableNumber, onClose, onComm
             />
 
             <ManualMenuPicker
-              categories={categories}
               menuItems={menu}
               getQuantity={getBillQuantity}
               onChange={handleManualChange}
