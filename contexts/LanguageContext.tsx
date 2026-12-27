@@ -29,6 +29,12 @@ const translations = {
     'dashboard.fiveMonthAvgBill': 'Average Bill Value - Last 5 Months',
     'dashboard.fiveMonthAvgBillDesc': 'Monthly revenue divided by bill count, after discount',
     'dashboard.billCount': '{count} bills',
+    'dashboard.billDistribution': 'Bill Value Distribution',
+    'dashboard.billDistributionDesc': 'Last month vs this month, after discount. Box = middle 50% of bills, line = median',
+    'dashboard.median': 'Median',
+    'dashboard.middleHalf': 'Middle 50%',
+    'dashboard.range': 'Range',
+    'dashboard.aboveAxis': '{count} above ₹{value}',
 
     // Order Status
     'status.pending': 'Pending',
@@ -221,6 +227,12 @@ const translations = {
     'dashboard.fiveMonthAvgBill': 'સરેરાશ બિલ મૂલ્ય - છેલ્લા 5 મહિના',
     'dashboard.fiveMonthAvgBillDesc': 'માસિક આવક ભાગ્યા બિલ સંખ્યા, ડિસ્કાઉન્ટ પછી',
     'dashboard.billCount': '{count} બિલ',
+    'dashboard.billDistribution': 'બિલ મૂલ્યનું વિતરણ',
+    'dashboard.billDistributionDesc': 'ગયો મહિનો અને આ મહિનો, ડિસ્કાઉન્ટ પછી. બોક્સ = વચ્ચેના 50% બિલ, રેખા = મધ્યક',
+    'dashboard.median': 'મધ્યક',
+    'dashboard.middleHalf': 'વચ્ચેના 50%',
+    'dashboard.range': 'શ્રેણી',
+    'dashboard.aboveAxis': '₹{value} થી વધુ {count}',
 
     // Order Status
     'status.pending': 'બાકી',

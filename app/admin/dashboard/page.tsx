@@ -51,6 +51,47 @@ interface ChartData {
   orders: number;
 }
 
+interface BillDistribution {
+  count: number;
+  min: number;
+  q1: number;
+  median: number;
+  q3: number;
+  max: number;
+  // Tukey whiskers: furthest bills within 1.5 × IQR of the box
+  whiskerLow: number;
+  whiskerHigh: number;
+  outliers: number[];
+}
+
+const quantile = (sorted: number[], p: number) => {
+  const i = (sorted.length - 1) * p;
+  const lower = Math.floor(i);
+  const upper = Math.min(lower + 1, sorted.length - 1);
+  return sorted[lower] + (sorted[upper] - sorted[lower]) * (i - lower);
+};
+
+const summarizeBills = (totals: number[]): BillDistribution | null => {
+  if (totals.length === 0) return null;
+  const sorted = [...totals].sort((a, b) => a - b);
+  const q1 = quantile(sorted, 0.25);
+  const q3 = quantile(sorted, 0.75);
+  const fenceLow = q1 - 1.5 * (q3 - q1);
+  const fenceHigh = q3 + 1.5 * (q3 - q1);
+  const inside = sorted.filter(v => v >= fenceLow && v <= fenceHigh);
+  return {
+    count: sorted.length,
+    min: sorted[0],
+    q1,
+    median: quantile(sorted, 0.5),
+    q3,
+    max: sorted[sorted.length - 1],
+    whiskerLow: inside[0],
+    whiskerHigh: inside[inside.length - 1],
+    outliers: sorted.filter(v => v < fenceLow || v > fenceHigh),
+  };
+};
+
 // Error Boundary to catch rendering errors
 class DashboardErrorBoundary extends Component<
   { children: ReactNode },
@@ -193,7 +234,7 @@ function DashboardContent() {
   });
   const [weeklyData, setWeeklyData] = useState<ChartData[]>([]);
   const [monthlyData, setMonthlyData] = useState<ChartData[]>([]);
-  const [fiveMonthData, setFiveMonthData] = useState<{ month: Date; revenue: number; bills: number }[]>([]);
+  const [fiveMonthData, setFiveMonthData] = useState<{ month: Date; revenue: number; bills: number; distribution: BillDistribution | null }[]>([]);
 
   // Track app visibility to prevent sound replay when returning to app
   useEffect(() => {
@@ -382,7 +423,7 @@ function DashboardContent() {
           return billDate >= month && billDate < nextMonth;
         });
         const revenue = monthBills.reduce((sum, bill) => sum + Number(bill.total), 0);
-        return { month, revenue, bills: monthBills.length };
+        return { month, revenue, bills: monthBills.length, distribution: summarizeBills(monthBills.map(bill => Number(bill.total))) };
       });
       setFiveMonthData(fiveMonthChartData);
 
@@ -519,6 +560,17 @@ function DashboardContent() {
 
   // Last entry is the current month; uses the paginated query so it isn't capped at 1000 bills
   const currentMonth = fiveMonthChartData[fiveMonthChartData.length - 1];
+
+  // Last month vs this month. Axis is capped just above the whiskers so a few very large
+  // bills don't flatten the boxes; bills above the cap are counted rather than plotted.
+  const distributionData = fiveMonthData.slice(-2).flatMap((d, i) =>
+    d.distribution ? [{ ...d.distribution, name: fiveMonthChartData[fiveMonthChartData.length - 2 + i].name, range: [d.distribution.whiskerLow, d.distribution.whiskerHigh] }] : []
+  );
+  // Rounded to a multiple of 400 so the 4 axis steps land on round ₹100s
+  const distributionAxisMax = Math.max(
+    400,
+    Math.ceil(Math.max(0, ...distributionData.map(d => d.whiskerHigh)) * 1.15 / 400) * 400
+  );
 
   if (loading) {
     return (
@@ -841,6 +893,105 @@ function DashboardContent() {
                 </ResponsiveContainer>
               ) : (
                 <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 300 }}>
+                  <Typography variant="body2" color="text.secondary">
+                    Loading chart data...
+                  </Typography>
+                </Box>
+              )}
+            </CardContent>
+          </Card>
+        </Grid>
+
+        {/* Bill Value Distribution (box plot): last month vs this month */}
+        <Grid item xs={12}>
+          <Card>
+            <CardContent>
+              <Typography variant="h6" fontWeight={600} gutterBottom>
+                {t('dashboard.billDistribution')}
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+                {t('dashboard.billDistributionDesc')}
+              </Typography>
+              {distributionData.length > 0 ? (
+                <ResponsiveContainer width="100%" height={320}>
+                  <BarChart data={distributionData} margin={{ top: 24 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="name" />
+                    <YAxis
+                      domain={[0, distributionAxisMax]}
+                      ticks={[0, 1, 2, 3, 4].map(i => (distributionAxisMax / 4) * i)}
+                      allowDataOverflow
+                      tickFormatter={(value: number) => `₹${value}`}
+                    />
+                    <Tooltip
+                      cursor={{ fill: 'rgba(0, 0, 0, 0.04)' }}
+                      content={({ active, payload }) => {
+                        const d = active ? (payload?.[0]?.payload as (typeof distributionData)[number] | undefined) : undefined;
+                        if (!d) return null;
+                        return (
+                          <Paper sx={{ p: 1.5 }}>
+                            <Typography variant="subtitle2" fontWeight={600}>
+                              {d.name} · {t('dashboard.billCount').replace('{count}', String(d.count))}
+                            </Typography>
+                            <Typography variant="body2">{t('dashboard.median')}: {formatRupees(d.median)}</Typography>
+                            <Typography variant="body2">{t('dashboard.middleHalf')}: {formatRupees(d.q1)} – {formatRupees(d.q3)}</Typography>
+                            <Typography variant="body2" color="text.secondary">{t('dashboard.range')}: {formatRupees(d.min)} – {formatRupees(d.max)}</Typography>
+                          </Paper>
+                        );
+                      }}
+                    />
+                    <Bar
+                      dataKey="range"
+                      maxBarSize={80}
+                      isAnimationActive={false}
+                      shape={(props: unknown) => {
+                        const { x, y, width, height, payload } = props as {
+                          x: number; y: number; width: number; height: number; payload: (typeof distributionData)[number];
+                        };
+                        const { whiskerLow, whiskerHigh } = payload;
+                        // The bar spans whiskerLow..whiskerHigh; map any other value on the same linear scale
+                        const span = whiskerHigh - whiskerLow;
+                        const toY = (v: number) => (span === 0 ? y : y + (height * (whiskerHigh - v)) / span);
+                        const cx = x + width / 2;
+                        const capHalf = width / 4;
+                        const above = payload.outliers.filter(v => v > distributionAxisMax);
+                        return (
+                          <g>
+                            <line x1={cx} x2={cx} y1={toY(whiskerHigh)} y2={toY(payload.q3)} stroke="#555" strokeWidth={1.5} />
+                            <line x1={cx} x2={cx} y1={toY(payload.q1)} y2={toY(whiskerLow)} stroke="#555" strokeWidth={1.5} />
+                            <line x1={cx - capHalf} x2={cx + capHalf} y1={toY(whiskerHigh)} y2={toY(whiskerHigh)} stroke="#555" strokeWidth={1.5} />
+                            <line x1={cx - capHalf} x2={cx + capHalf} y1={toY(whiskerLow)} y2={toY(whiskerLow)} stroke="#555" strokeWidth={1.5} />
+                            <rect
+                              x={x}
+                              y={toY(payload.q3)}
+                              width={width}
+                              height={Math.max(toY(payload.q1) - toY(payload.q3), 1)}
+                              rx={4}
+                              fill="#800020"
+                              fillOpacity={0.85}
+                            />
+                            <line x1={x} x2={x + width} y1={toY(payload.median)} y2={toY(payload.median)} stroke="#fff" strokeWidth={2} />
+                            <text x={x + width + 6} y={toY(payload.median) + 4} fontSize={12} fill="#555">
+                              {formatRupees(payload.median)}
+                            </text>
+                            {payload.outliers
+                              .filter(v => v <= distributionAxisMax)
+                              .map((v, i) => (
+                                <circle key={i} cx={cx} cy={toY(v)} r={3} fill="none" stroke="#800020" strokeWidth={1.5} />
+                              ))}
+                            {above.length > 0 && (
+                              <text x={cx + 10} y={toY(distributionAxisMax) + 12} fontSize={11} fill="#888">
+                                ↑ {t('dashboard.aboveAxis').replace('{count}', String(above.length)).replace('{value}', distributionAxisMax.toLocaleString('en-IN'))}
+                              </text>
+                            )}
+                          </g>
+                        );
+                      }}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 320 }}>
                   <Typography variant="body2" color="text.secondary">
                     Loading chart data...
                   </Typography>
