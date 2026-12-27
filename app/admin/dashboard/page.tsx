@@ -22,6 +22,7 @@ import CurrencyRupeeIcon from '@mui/icons-material/CurrencyRupee';
 import InfoIcon from '@mui/icons-material/Info';
 import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import CloseIcon from '@mui/icons-material/Close';
+import PaymentsIcon from '@mui/icons-material/Payments';
 import { AuthProvider } from '@/contexts/AuthContext';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import AdminLayout from '@/components/AdminLayout';
@@ -192,7 +193,7 @@ function DashboardContent() {
   });
   const [weeklyData, setWeeklyData] = useState<ChartData[]>([]);
   const [monthlyData, setMonthlyData] = useState<ChartData[]>([]);
-  const [fiveMonthData, setFiveMonthData] = useState<{ month: Date; revenue: number }[]>([]);
+  const [fiveMonthData, setFiveMonthData] = useState<{ month: Date; revenue: number; bills: number }[]>([]);
 
   // Track app visibility to prevent sound replay when returning to app
   useEffect(() => {
@@ -376,13 +377,12 @@ function DashboardContent() {
       const fiveMonthChartData = Array.from({ length: 5 }, (_, i) => {
         const month = new Date(today.getFullYear(), today.getMonth() - 4 + i, 1);
         const nextMonth = new Date(month.getFullYear(), month.getMonth() + 1, 1);
-        const revenue = fiveMonthBills
-          .filter(bill => {
-            const billDate = new Date(bill.settled_at);
-            return billDate >= month && billDate < nextMonth;
-          })
-          .reduce((sum, bill) => sum + Number(bill.total), 0);
-        return { month, revenue };
+        const monthBills = fiveMonthBills.filter(bill => {
+          const billDate = new Date(bill.settled_at);
+          return billDate >= month && billDate < nextMonth;
+        });
+        const revenue = monthBills.reduce((sum, bill) => sum + Number(bill.total), 0);
+        return { month, revenue, bills: monthBills.length };
       });
       setFiveMonthData(fiveMonthChartData);
 
@@ -507,6 +507,19 @@ function DashboardContent() {
     }
   };
 
+  const formatRupees = (value: number) =>
+    `₹${value.toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
+
+  const fiveMonthChartData = fiveMonthData.map(d => ({
+    name: d.month.toLocaleDateString(language === 'gu' ? 'gu-IN' : 'en-IN', { month: 'short', year: '2-digit' }),
+    revenue: d.revenue,
+    bills: d.bills,
+    avgBill: d.bills > 0 ? d.revenue / d.bills : 0,
+  }));
+
+  // Last entry is the current month; uses the paginated query so it isn't capped at 1000 bills
+  const currentMonth = fiveMonthChartData[fiveMonthChartData.length - 1];
+
   if (loading) {
     return (
       <Box sx={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', minHeight: '50vh', gap: 2 }}>
@@ -551,6 +564,24 @@ function DashboardContent() {
           <InfoIcon color="primary" />
         </IconButton>
       </Box>
+
+      {/* Current Month Average Bill Value */}
+      <Card sx={{ mb: 3 }}>
+        <CardContent sx={{ display: 'flex', alignItems: 'center', gap: 2, flexWrap: 'wrap' }}>
+          <PaymentsIcon color="primary" sx={{ fontSize: 40 }} />
+          <Box sx={{ flexGrow: 1 }}>
+            <Typography variant="body2" color="text.secondary">
+              {t('dashboard.avgBillValue')} · {new Date().toLocaleDateString(language === 'gu' ? 'gu-IN' : 'en-IN', { month: 'long', year: 'numeric' })}
+            </Typography>
+            <Typography variant="h3" fontWeight={700} color="primary">
+              {formatRupees(currentMonth?.avgBill ?? 0)}
+            </Typography>
+          </Box>
+          <Typography variant="body2" color="text.secondary">
+            {t('dashboard.billCount').replace('{count}', String(currentMonth?.bills ?? 0))} · {t('dashboard.avgBillValueDesc')}
+          </Typography>
+        </CardContent>
+      </Card>
 
       {/* Analytics Cards */}
       <Grid container spacing={3}>
@@ -733,18 +764,12 @@ function DashboardContent() {
               </Typography>
               {fiveMonthData.length > 0 ? (
                 <ResponsiveContainer width="100%" height={300}>
-                  <BarChart
-                    data={fiveMonthData.map(d => ({
-                      name: d.month.toLocaleDateString(language === 'gu' ? 'gu-IN' : 'en-IN', { month: 'short', year: '2-digit' }),
-                      revenue: d.revenue,
-                    }))}
-                    margin={{ top: 24 }}
-                  >
+                  <BarChart data={fiveMonthChartData} margin={{ top: 40 }}>
                     <CartesianGrid strokeDasharray="3 3" vertical={false} />
                     <XAxis dataKey="name" />
                     <YAxis tickFormatter={(value: number) => `₹${(value / 1000).toFixed(0)}k`} />
                     <Tooltip
-                      formatter={(value) => [`₹${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`, t('dashboard.revenue')]}
+                      formatter={(value) => [formatRupees(Number(value)), t('dashboard.revenue')]}
                       cursor={{ fill: 'rgba(0, 0, 0, 0.04)' }}
                     />
                     <Bar
@@ -752,11 +777,64 @@ function DashboardContent() {
                       fill="#800020"
                       radius={[4, 4, 0, 0]}
                       maxBarSize={64}
+                      label={(props: { x?: number | string; y?: number | string; width?: number | string; index?: number }) => {
+                        const entry = fiveMonthChartData[props.index ?? 0];
+                        if (!entry) return <g />;
+                        const cx = Number(props.x) + Number(props.width) / 2;
+                        const y = Number(props.y);
+                        return (
+                          <text x={cx} textAnchor="middle" fontSize={12} fill="#555">
+                            <tspan x={cx} y={y - 20}>{formatRupees(entry.revenue)}</tspan>
+                            <tspan x={cx} y={y - 6} fontSize={11} fill="#888">
+                              {t('dashboard.billCount').replace('{count}', String(entry.bills))}
+                            </tspan>
+                          </text>
+                        );
+                      }}
+                    />
+                  </BarChart>
+                </ResponsiveContainer>
+              ) : (
+                <Box sx={{ display: 'flex', justifyContent: 'center', alignItems: 'center', height: 300 }}>
+                  <Typography variant="body2" color="text.secondary">
+                    Loading chart data...
+                  </Typography>
+                </Box>
+              )}
+            </CardContent>
+          </Card>
+        </Grid>
+
+        {/* Last 5 Months Average Bill Value Chart */}
+        <Grid item xs={12}>
+          <Card>
+            <CardContent>
+              <Typography variant="h6" fontWeight={600} gutterBottom>
+                {t('dashboard.fiveMonthAvgBill')}
+              </Typography>
+              <Typography variant="body2" color="text.secondary" sx={{ mb: 3 }}>
+                {t('dashboard.fiveMonthAvgBillDesc')}
+              </Typography>
+              {fiveMonthChartData.length > 0 ? (
+                <ResponsiveContainer width="100%" height={300}>
+                  <BarChart data={fiveMonthChartData} margin={{ top: 24 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                    <XAxis dataKey="name" />
+                    <YAxis tickFormatter={(value: number) => `₹${value}`} />
+                    <Tooltip
+                      formatter={(value) => [formatRupees(Number(value)), t('dashboard.avgBillValue')]}
+                      cursor={{ fill: 'rgba(0, 0, 0, 0.04)' }}
+                    />
+                    <Bar
+                      dataKey="avgBill"
+                      fill="#A68A64"
+                      radius={[4, 4, 0, 0]}
+                      maxBarSize={64}
                       label={{
                         position: 'top',
                         fontSize: 12,
                         fill: '#555',
-                        formatter: (value: unknown) => `₹${Number(value).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`,
+                        formatter: (value: unknown) => formatRupees(Number(value)),
                       }}
                     />
                   </BarChart>

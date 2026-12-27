@@ -24,6 +24,11 @@ const translations = {
     'dashboard.fiveMonthSales': 'Sales - Last 5 Months',
     'dashboard.fiveMonthSalesDesc': 'Monthly total of settled bills, after discount',
     'dashboard.revenue': 'Revenue',
+    'dashboard.avgBillValue': 'Avg Bill Value',
+    'dashboard.avgBillValueDesc': 'After discount',
+    'dashboard.fiveMonthAvgBill': 'Average Bill Value - Last 5 Months',
+    'dashboard.fiveMonthAvgBillDesc': 'Monthly revenue divided by bill count, after discount',
+    'dashboard.billCount': '{count} bills',
 
     // Order Status
     'status.pending': 'Pending',
@@ -211,6 +216,11 @@ const translations = {
     'dashboard.fiveMonthSales': 'વેચાણ - છેલ્લા 5 મહિના',
     'dashboard.fiveMonthSalesDesc': 'ચૂકવેલા બિલ્સનો માસિક કુલ, ડિસ્કાઉન્ટ પછી',
     'dashboard.revenue': 'આવક',
+    'dashboard.avgBillValue': 'સરેરાશ બિલ મૂલ્ય',
+    'dashboard.avgBillValueDesc': 'ડિસ્કાઉન્ટ પછી',
+    'dashboard.fiveMonthAvgBill': 'સરેરાશ બિલ મૂલ્ય - છેલ્લા 5 મહિના',
+    'dashboard.fiveMonthAvgBillDesc': 'માસિક આવક ભાગ્યા બિલ સંખ્યા, ડિસ્કાઉન્ટ પછી',
+    'dashboard.billCount': '{count} બિલ',
 
     // Order Status
     'status.pending': 'બાકી',
