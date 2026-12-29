@@ -472,12 +472,6 @@ function MenuContent() {
           />
         </Box>
 
-        <Box sx={{ mb: 3 }}>
-          <Typography variant="h4" fontWeight={700}>
-            Our Menu
-          </Typography>
-        </Box>
-
         {/* Search Bar */}
         {selectedCategory === 'all' && (
           <Box sx={{ mb: 3 }}>
@@ -519,153 +513,98 @@ function MenuContent() {
 
         {/* Menu Items Grid */}
         <Box>
-          {/* Top Selling Items Group */}
+          {/* Top Selling: compact, horizontally scrollable row */}
           {topSellingItems.length > 0 && (
-            <Box
-              sx={{
-                mb: 4,
-                p: 2,
-                background: 'linear-gradient(#FBF7F0, #FBF7F0) padding-box, linear-gradient(135deg, #FFD700, #FFA500, #FF6B6B, #FF1493) border-box',
-                border: '3px solid transparent',
-                borderRadius: 2,
-              }}
-            >
-              <Typography variant="h5" fontWeight={700} sx={{ mb: 2, color: 'text.primary' }}>
+            <Box sx={{ mb: 3 }}>
+              <Typography
+                variant="overline"
+                color="text.secondary"
+                sx={{ display: 'block', fontWeight: 700, letterSpacing: 1, lineHeight: 1, mb: 1 }}
+              >
                 Top Selling
               </Typography>
               <Box
                 sx={{
-                  display: 'grid',
-                  gridTemplateColumns: {
-                    xs: '1fr',
-                    sm: 'repeat(2, 1fr)',
-                    md: 'repeat(3, 1fr)',
-                  },
-                  gap: 3,
+                  display: 'flex',
+                  gap: 1.5,
+                  overflowX: 'auto',
+                  pb: 1,
+                  scrollbarWidth: 'none',
+                  '&::-webkit-scrollbar': { display: 'none' },
                 }}
               >
-                {topSellingItems.map((item) => (
-                  <Card
-                    key={item.id}
-                    sx={{
-                      display: 'flex',
-                      flexDirection: 'column',
-                      height: '100%',
-                      maxWidth: 360,
-                      mx: 'auto',
-                      width: '100%',
-                    }}
-                  >
-                    {item.image_url && (
-                  <CardMedia
-                    component="img"
-                    height="140"
-                    image={item.image_url}
-                    alt={item.name}
-                    sx={{ objectFit: 'cover', objectPosition: 'center' }}
-                  />
-                )}
-                <CardContent sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', p: 2 }}>
-                  <Box sx={{ display: 'flex', alignItems: 'start', gap: 1, mb: 1, minWidth: 0 }}>
-                    <Typography
-                      variant="h6"
-                      component="div"
-                      sx={{
-                        flexGrow: 1,
-                        fontSize: '1rem',
-                        fontWeight: 600,
-                        lineHeight: 1.3,
-                        minWidth: 0,
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                        display: '-webkit-box',
-                        WebkitLineClamp: 2,
-                        WebkitBoxOrient: 'vertical',
-                        wordBreak: 'break-word',
-                      }}
+                {topSellingItems.map((item) => {
+                  const quantity = getItemQuantityInCart(item.id);
+                  return (
+                    <Card
+                      key={item.id}
+                      variant="outlined"
+                      sx={{ flexShrink: 0, width: 128, display: 'flex', flexDirection: 'column', borderRadius: 2 }}
                     >
-                      {item.name}
-                    </Typography>
-                  </Box>
-                  <Typography
-                    variant="body2"
-                    color="text.secondary"
-                    sx={{
-                      mb: 2,
-                      flexGrow: 1,
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      display: '-webkit-box',
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: 'vertical',
-                      minHeight: '2.5rem',
-                    }}
-                  >
-                    {item.description || '\u00A0'}
-                  </Typography>
-                  <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 'auto', gap: 1 }}>
-                    <Box>
-                      <Typography variant="h6" color="primary" fontWeight={700} sx={{ whiteSpace: 'nowrap' }}>
-                        ₹{item.price.toFixed(2)}
-                      </Typography>
-                      {item.is_mrp && <MrpNote />}
-                    </Box>
-                    {getItemQuantityInCart(item.id) === 0 ? (
-                      <Button
-                        variant="contained"
-                        size="small"
-                        startIcon={<AddIcon />}
-                        onClick={() => addToCart(item, 1)}
-                        sx={{ flexShrink: 0 }}
-                      >
-                        Add
-                      </Button>
-                    ) : (
-                      <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, flexShrink: 0 }}>
-                        <IconButton
-                          size="small"
-                          onClick={() => handleQuantityChange(item, getItemQuantityInCart(item.id) - 1)}
-                          color="primary"
-                          sx={{
-                            bgcolor: 'primary.main',
-                            color: 'white',
-                            '&:hover': { bgcolor: 'primary.dark' },
-                            width: 28,
-                            height: 28,
-                          }}
-                        >
-                          <RemoveIcon fontSize="small" />
-                        </IconButton>
+                      {item.image_url && (
+                        <CardMedia
+                          component="img"
+                          image={item.image_url}
+                          alt={item.name}
+                          sx={{ height: 80, objectFit: 'cover' }}
+                        />
+                      )}
+                      <Box sx={{ p: 1, display: 'flex', flexDirection: 'column', gap: 0.5, flexGrow: 1 }}>
                         <Typography
-                          variant="body1"
+                          variant="caption"
+                          fontWeight={600}
                           sx={{
-                            minWidth: 32,
-                            textAlign: 'center',
-                            fontWeight: 600,
+                            lineHeight: 1.2,
+                            minHeight: '2.4em',
+                            display: '-webkit-box',
+                            WebkitLineClamp: 2,
+                            WebkitBoxOrient: 'vertical',
+                            overflow: 'hidden',
                           }}
                         >
-                          {getItemQuantityInCart(item.id)}
+                          {item.name}
                         </Typography>
-                        <IconButton
-                          size="small"
-                          onClick={() => handleQuantityChange(item, getItemQuantityInCart(item.id) + 1)}
-                          color="primary"
-                          sx={{
-                            bgcolor: 'primary.main',
-                            color: 'white',
-                            '&:hover': { bgcolor: 'primary.dark' },
-                            width: 28,
-                            height: 28,
-                          }}
-                        >
-                          <AddIcon fontSize="small" />
-                        </IconButton>
+                        <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mt: 'auto' }}>
+                          <Typography variant="caption" color="primary" fontWeight={700}>
+                            ₹{item.price}
+                          </Typography>
+                          {quantity === 0 ? (
+                            <IconButton
+                              size="small"
+                              aria-label={`Add ${item.name}`}
+                              onClick={() => addToCart(item, 1)}
+                              sx={{ p: 0.25, border: '1px solid', borderColor: 'primary.main', color: 'primary.main' }}
+                            >
+                              <AddIcon sx={{ fontSize: 16 }} />
+                            </IconButton>
+                          ) : (
+                            <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5 }}>
+                              <IconButton
+                                size="small"
+                                aria-label={`Remove ${item.name}`}
+                                onClick={() => handleQuantityChange(item, quantity - 1)}
+                                sx={{ p: 0.25, bgcolor: 'primary.main', color: 'white', '&:hover': { bgcolor: 'primary.dark' } }}
+                              >
+                                <RemoveIcon sx={{ fontSize: 14 }} />
+                              </IconButton>
+                              <Typography variant="caption" fontWeight={700} sx={{ minWidth: 12, textAlign: 'center' }}>
+                                {quantity}
+                              </Typography>
+                              <IconButton
+                                size="small"
+                                aria-label={`Add ${item.name}`}
+                                onClick={() => handleQuantityChange(item, quantity + 1)}
+                                sx={{ p: 0.25, bgcolor: 'primary.main', color: 'white', '&:hover': { bgcolor: 'primary.dark' } }}
+                              >
+                                <AddIcon sx={{ fontSize: 14 }} />
+                              </IconButton>
+                            </Box>
+                          )}
+                        </Box>
                       </Box>
-                    )}
-                  </Box>
-                </CardContent>
-              </Card>
-                ))}
+                    </Card>
+                  );
+                })}
               </Box>
             </Box>
           )}
