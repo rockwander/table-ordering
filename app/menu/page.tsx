@@ -27,6 +27,7 @@ import Header from '@/components/Header';
 import MrpNote from '@/components/MrpNote';
 import BannerCarousel from '@/components/BannerCarousel';
 import CategoryThumbnails from '@/components/CategoryThumbnails';
+import ScrollToTopButton from '@/components/ScrollToTopButton';
 import StoryViewer from '@/components/StoryViewer';
 import { supabase } from '@/lib/supabase';
 import { Category, MenuItem } from '@/types';
@@ -457,6 +458,20 @@ function MenuContent() {
           />
         </Box>
 
+        {/* Category Thumbnails: tap to jump to that category */}
+        <Box sx={{ mb: 3 }}>
+          <CategoryThumbnails
+            categories={categories.filter((category) =>
+              menuItems.some((item) => item.category_id === category.id)
+            )}
+            onSelect={(categoryId) => {
+              // Search hides other items, so clear it to make sure the section is on the page
+              setSearchQuery('');
+              requestAnimationFrame(() => scrollToCategory(categoryId));
+            }}
+          />
+        </Box>
+
         <Box sx={{ mb: 3 }}>
           <Typography variant="h4" fontWeight={700}>
             Our Menu
@@ -501,20 +516,6 @@ function MenuContent() {
             />
           </Box>
         )}
-
-        {/* Category Thumbnails: tap to jump to that category */}
-        <Box sx={{ mb: 3 }}>
-          <CategoryThumbnails
-            categories={categories.filter((category) =>
-              menuItems.some((item) => item.category_id === category.id)
-            )}
-            onSelect={(categoryId) => {
-              // Search hides other items, so clear it to make sure the section is on the page
-              setSearchQuery('');
-              requestAnimationFrame(() => scrollToCategory(categoryId));
-            }}
-          />
-        </Box>
 
         {/* Menu Items Grid */}
         <Box>
@@ -1050,6 +1051,8 @@ function MenuContent() {
           )}
         </Button>
       )}
+
+      <ScrollToTopButton />
 
       {/* Story Viewer Modal */}
       <StoryViewer
