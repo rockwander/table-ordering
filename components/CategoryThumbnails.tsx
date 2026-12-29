@@ -11,11 +11,16 @@ const THUMBNAILS: Record<string, string> = {
   '2ab63c3b-0dbe-4b9d-a1b4-1c29c9bb55b9': '/categories/uthappams.webp',
   'a6080350-169c-49bf-bda3-c211807128a4': '/categories/sweets.webp',
   '90adc825-d7f7-4325-935f-4747dee88225': '/categories/beverages.webp',
-  '4d7c1bf6-16e1-46f3-a797-4d544ee2e199': '/categories/general.webp',
   '7e955e2e-3d15-4a23-a854-44a75e20abac': '/categories/add-ons.webp',
 };
 
-const TILE_SIZE = 84;
+// Still listed in the menu, just without a thumbnail
+const HIDDEN_CATEGORY_IDS = ['4d7c1bf6-16e1-46f3-a797-4d544ee2e199']; // General
+
+const ROWS = 2;
+// On phones, 4 tiles per row fit the screen width so 8 categories show without scrolling
+const VISIBLE_COLUMNS = 4;
+const GAP_PX = 12;
 
 interface CategoryThumbnailsProps {
   categories: { id: string; name: string }[];
@@ -23,83 +28,92 @@ interface CategoryThumbnailsProps {
 }
 
 export default function CategoryThumbnails({ categories, onSelect }: CategoryThumbnailsProps) {
+  const shown = categories.filter((category) => !HIDDEN_CATEGORY_IDS.includes(category.id));
+  const columns = Math.max(VISIBLE_COLUMNS, Math.ceil(shown.length / ROWS));
+
   return (
     <Box
       sx={{
-        display: 'flex',
-        gap: 1.5,
         overflowX: 'auto',
         pb: 1,
-        // Let the row run to the screen edge on mobile so it's obvious it scrolls
-        mx: { xs: -2, sm: 0 },
-        px: { xs: 2, sm: 0 },
         scrollbarWidth: 'none',
         '&::-webkit-scrollbar': { display: 'none' },
       }}
     >
-      {categories.map((category) => {
-        const image = THUMBNAILS[category.id];
-        return (
-          <ButtonBase
-            key={category.id}
-            onClick={() => onSelect(category.id)}
-            sx={{
-              flexShrink: 0,
-              width: TILE_SIZE,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              // Keep tiles top-aligned when a name wraps to two lines
-              justifyContent: 'flex-start',
-              gap: 0.75,
-              borderRadius: 2,
-            }}
-          >
-            <Box
+      <Box
+        sx={{
+          display: 'grid',
+          // Fill row by row; any categories beyond 8 add columns and scroll sideways
+          gridTemplateColumns: {
+            xs: `repeat(${columns}, calc((100% - ${(VISIBLE_COLUMNS - 1) * GAP_PX}px) / ${VISIBLE_COLUMNS}))`,
+            sm: `repeat(${columns}, 120px)`,
+          },
+          gap: `${GAP_PX}px`,
+        }}
+      >
+        {shown.map((category) => {
+          const image = THUMBNAILS[category.id];
+          return (
+            <ButtonBase
+              key={category.id}
+              onClick={() => onSelect(category.id)}
               sx={{
-                width: TILE_SIZE,
-                height: TILE_SIZE,
-                borderRadius: 2,
-                overflow: 'hidden',
-                bgcolor: 'primary.main',
-                boxShadow: '0 2px 6px rgba(0, 0, 0, 0.15)',
                 display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
+                flexDirection: 'column',
+                alignItems: 'stretch',
+                // Keep tiles top-aligned when a name wraps to two lines
+                justifyContent: 'flex-start',
+                gap: 0.75,
+                borderRadius: 2,
+                minWidth: 0,
               }}
             >
-              {image ? (
-                <Box
-                  component="img"
-                  src={image}
-                  alt=""
-                  loading="lazy"
-                  sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                />
-              ) : (
-                // New categories without a generated thumbnail fall back to their initial
-                <Typography variant="h5" fontWeight={700} sx={{ color: 'primary.contrastText' }}>
-                  {category.name.charAt(0)}
-                </Typography>
-              )}
-            </Box>
-            <Typography
-              variant="caption"
-              fontWeight={600}
-              sx={{
-                lineHeight: 1.2,
-                textAlign: 'center',
-                display: '-webkit-box',
-                WebkitLineClamp: 2,
-                WebkitBoxOrient: 'vertical',
-                overflow: 'hidden',
-              }}
-            >
-              {category.name}
-            </Typography>
-          </ButtonBase>
-        );
-      })}
+              <Box
+                sx={{
+                  width: '100%',
+                  aspectRatio: '1 / 1',
+                  borderRadius: 2,
+                  overflow: 'hidden',
+                  bgcolor: 'primary.main',
+                  boxShadow: '0 2px 6px rgba(0, 0, 0, 0.15)',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                {image ? (
+                  <Box
+                    component="img"
+                    src={image}
+                    alt=""
+                    loading="lazy"
+                    sx={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                  />
+                ) : (
+                  // New categories without a generated thumbnail fall back to their initial
+                  <Typography variant="h5" fontWeight={700} sx={{ color: 'primary.contrastText' }}>
+                    {category.name.charAt(0)}
+                  </Typography>
+                )}
+              </Box>
+              <Typography
+                variant="caption"
+                fontWeight={600}
+                sx={{
+                  lineHeight: 1.2,
+                  textAlign: 'center',
+                  display: '-webkit-box',
+                  WebkitLineClamp: 2,
+                  WebkitBoxOrient: 'vertical',
+                  overflow: 'hidden',
+                }}
+              >
+                {category.name}
+              </Typography>
+            </ButtonBase>
+          );
+        })}
+      </Box>
     </Box>
   );
 }

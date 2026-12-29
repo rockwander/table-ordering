@@ -49,10 +49,6 @@ const categories = [
     prompt: 'Frothy South Indian filter coffee in a traditional brass tumbler and dabarah set, beside a tall glass of chilled spiced buttermilk with curry leaves.',
   },
   {
-    slug: 'general',
-    prompt: 'A classic South Indian masala dosa folded over yellow potato masala on a steel plate, with sambar and coconut chutney in small steel bowls.',
-  },
-  {
     slug: 'add-ons',
     prompt: 'Small steel bowls of add-ons for dosa: a bowl of grated cheese, a bowl of red podi chutney powder with ghee, and a bowl of coconut chutney.',
   },
