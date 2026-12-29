@@ -12,8 +12,6 @@ import {
   Button,
   Chip,
   CircularProgress,
-  Tabs,
-  Tab,
   IconButton,
   TextField,
   InputAdornment,
@@ -28,6 +26,7 @@ import ClearIcon from '@mui/icons-material/Clear';
 import Header from '@/components/Header';
 import MrpNote from '@/components/MrpNote';
 import BannerCarousel from '@/components/BannerCarousel';
+import CategoryThumbnails from '@/components/CategoryThumbnails';
 import StoryViewer from '@/components/StoryViewer';
 import { supabase } from '@/lib/supabase';
 import { Category, MenuItem } from '@/types';
@@ -88,6 +87,18 @@ function MenuContent() {
     startOpeningCart(() => {
       router.push(`/cart?table=${tableNumber}`);
     });
+  };
+
+  // Scrolls to a category's section in the full menu, leaving room for the sticky header
+  const scrollToCategory = (categoryId: string) => {
+    const element = document.querySelector(`[data-category-section="${categoryId}"]`);
+    if (element) {
+      const elementTop = element.getBoundingClientRect().top + window.scrollY;
+      window.scrollTo({
+        top: elementTop - 150,
+        behavior: 'smooth'
+      });
+    }
   };
 
   const handleItemBannerClick = (itemId: string) => {
@@ -402,14 +413,7 @@ function MenuContent() {
                   <Box
                     key={category.id}
                     onClick={() => {
-                      const element = document.querySelector(`[data-category-section="${category.id}"]`);
-                      if (element) {
-                        const elementTop = element.getBoundingClientRect().top + window.scrollY;
-                        window.scrollTo({
-                          top: elementTop - 150,
-                          behavior: 'smooth'
-                        });
-                      }
+                      scrollToCategory(category.id);
                       setCategoryDropdownOpen(false);
                     }}
                     sx={{
@@ -498,22 +502,18 @@ function MenuContent() {
           </Box>
         )}
 
-        {/* Category Tabs */}
-        <Box sx={{ borderBottom: 1, borderColor: 'divider', mb: 3 }}>
-          <Tabs
-            value={selectedCategory}
-            onChange={(_, value) => {
-              setSelectedCategory(value);
-              setSearchQuery(''); // Clear search when changing tabs
+        {/* Category Thumbnails: tap to jump to that category */}
+        <Box sx={{ mb: 3 }}>
+          <CategoryThumbnails
+            categories={categories.filter((category) =>
+              menuItems.some((item) => item.category_id === category.id)
+            )}
+            onSelect={(categoryId) => {
+              // Search hides other items, so clear it to make sure the section is on the page
+              setSearchQuery('');
+              requestAnimationFrame(() => scrollToCategory(categoryId));
             }}
-            variant="scrollable"
-            scrollButtons="auto"
-          >
-            <Tab label="All Items" value="all" />
-            {categories.map((category) => (
-              <Tab key={category.id} label={category.name} value={category.id} />
-            ))}
-          </Tabs>
+          />
         </Box>
 
         {/* Menu Items Grid */}
