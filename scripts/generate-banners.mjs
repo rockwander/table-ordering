@@ -126,6 +126,23 @@ const dishBanners = [
     badge: { en: 'WEEKEND SPECIAL', gu: 'વીકેન્ડ સ્પેશિયલ' },
     price: '₹120',
   },
+  {
+    // Menu item "Chakkara/Sweet Pongal" (top selling); photo modelled on the item's own image
+    id: 'chakkara-pongal',
+    referenceImageUrl:
+      'https://raw.githubusercontent.com/rockwander/image-repo/refs/heads/main/ChatGPT%20Image%20Aug%209%2C%202026%2C%2010_54_59%20PM.png',
+    prompt:
+      'Recreate the exact dish from the reference photo as a professional food photograph: the same golden ' +
+      'jaggery chakkara pongal glistening with ghee, topped with roasted cashews and raisins, in the same ' +
+      'hammered copper bowl with a steel rim, with the same small brass spoon beside it. Keep the dish, toppings ' +
+      'and bowl identical to the reference. Dark rustic wooden table, a few fresh green leaves, warm moody lighting, ' +
+      'burgundy and beige tones. The dish sits in the right half of the frame; the left half is dark, softly ' +
+      'blurred and empty. Wide landscape shot. No text, no logos, no people.',
+    names: { en: ['Chakkara', 'Pongal'], gu: ['ચક્કરા', 'પોંગલ'] },
+    badge: { en: 'BESTSELLER', gu: 'બેસ્ટસેલર' },
+    price: '₹80',
+    tagline: { en: 'Jaggery · Ghee · Cashews', gu: 'ગોળ · ઘી · કાજુ' },
+  },
 ];
 
 async function fetchReferenceImage(url) {

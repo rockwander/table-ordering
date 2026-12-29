@@ -35,10 +35,10 @@ const BANNERS: Banner[] = [
   },
   {
     type: 'item',
-    id: 'millet-ragi-dosa',
-    menuItemId: 'fb8961d8-1508-4af5-911d-d5fc91859fc3', // Ragi Masala Dosai
-    images: { en: '/banners/millet-ragi-dosa-en.png', gu: '/banners/millet-ragi-dosa-gu.png' },
-    altKey: 'banner.milletRagiDosaAlt',
+    id: 'chakkara-pongal',
+    menuItemId: '32a50230-6820-498a-969f-1355ec61ebd6', // Chakkara/Sweet Pongal
+    images: { en: '/banners/chakkara-pongal-en.png', gu: '/banners/chakkara-pongal-gu.png' },
+    altKey: 'banner.chakkaraPongalAlt',
   },
   {
     type: 'item',
