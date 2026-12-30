@@ -18,7 +18,6 @@ const THUMBNAILS: Record<string, string> = {
 // Still listed in the menu, just without a thumbnail
 const HIDDEN_CATEGORY_IDS = ['4d7c1bf6-16e1-46f3-a797-4d544ee2e199']; // General
 
-const ROWS = 2;
 // On phones, 4 tiles per row fit the screen width so 8 categories show without scrolling
 const VISIBLE_COLUMNS = 4;
 const GAP_PX = 12;
@@ -30,7 +29,9 @@ interface CategoryThumbnailsProps {
 
 export default function CategoryThumbnails({ categories, onSelect }: CategoryThumbnailsProps) {
   const shown = categories.filter((category) => !HIDDEN_CATEGORY_IDS.includes(category.id));
-  const columns = Math.max(VISIBLE_COLUMNS, Math.ceil(shown.length / ROWS));
+  // The top row holds exactly 4; everything after flows into the second row,
+  // so the last categories there sit off-screen and need a sideways scroll
+  const columns = Math.max(VISIBLE_COLUMNS, shown.length - VISIBLE_COLUMNS);
 
   return (
     <Box
@@ -44,7 +45,6 @@ export default function CategoryThumbnails({ categories, onSelect }: CategoryThu
       <Box
         sx={{
           display: 'grid',
-          // Fill row by row; any categories beyond 8 add columns and scroll sideways
           gridTemplateColumns: {
             xs: `repeat(${columns}, calc((100% - ${(VISIBLE_COLUMNS - 1) * GAP_PX}px) / ${VISIBLE_COLUMNS}))`,
             sm: `repeat(${columns}, 120px)`,
@@ -52,13 +52,16 @@ export default function CategoryThumbnails({ categories, onSelect }: CategoryThu
           gap: `${GAP_PX}px`,
         }}
       >
-        {shown.map((category) => {
+        {shown.map((category, index) => {
           const image = THUMBNAILS[category.id];
+          const inTopRow = index < VISIBLE_COLUMNS;
           return (
             <ButtonBase
               key={category.id}
               onClick={() => onSelect(category.id)}
               sx={{
+                gridRow: inTopRow ? 1 : 2,
+                gridColumn: (inTopRow ? index : index - VISIBLE_COLUMNS) + 1,
                 display: 'flex',
                 flexDirection: 'column',
                 alignItems: 'stretch',
