@@ -26,7 +26,9 @@ const categories = [
   },
   {
     slug: 'sponge-dosas',
-    prompt: 'A stack of three soft, thick, fluffy South Indian sponge set dosas with a porous golden-speckled surface on a banana leaf, with a small steel bowl of vadacurry and a bowl of sambar.',
+    prompt: 'Exactly two soft South Indian sponge dosas, overlapping, on a banana leaf. They are pale white and thick with a porous, honeycomb top full of small holes and only faintly golden edges, matching the reference photo. Small bowls of sambar and coconut chutney beside them.',
+    // Photo of the cafe's own sponge dosa so Gemini matches how it actually looks
+    referenceImage: 'scripts/category-references/sponge-dosas.jpg',
   },
   {
     slug: 'millet-dosas',
@@ -58,6 +60,12 @@ const categories = [
   },
 ];
 
+function referencePart(category) {
+  if (!category.referenceImage) return [];
+  const data = readFileSync(join(process.cwd(), category.referenceImage)).toString('base64');
+  return [{ inlineData: { mimeType: 'image/jpeg', data } }];
+}
+
 async function getPhoto(category) {
   const file = join(PHOTO_DIR, `${category.slug}.jpg`);
   if (existsSync(file) && !REGENERATE_PHOTOS) return readFileSync(file);
@@ -72,7 +80,7 @@ async function getPhoto(category) {
       method: 'POST',
       headers: { 'x-goog-api-key': apiKey, 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        contents: [{ parts: [{ text: `${category.prompt} ${STYLE}` }] }],
+        contents: [{ parts: [...referencePart(category), { text: `${category.prompt} ${STYLE}` }] }],
         generationConfig: { responseModalities: ['IMAGE'], imageConfig: { aspectRatio: '1:1' } },
       }),
     }
