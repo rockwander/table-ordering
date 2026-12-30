@@ -25,6 +25,10 @@ const categories = [
     prompt: 'A golden, crisp South Indian ghee roast dosa rolled into a cone, glistening with ghee, on a banana leaf with small steel bowls of coconut chutney and sambar.',
   },
   {
+    slug: 'sponge-dosas',
+    prompt: 'A stack of three soft, thick, fluffy South Indian sponge set dosas with a porous golden-speckled surface on a banana leaf, with a small steel bowl of vadacurry and a bowl of sambar.',
+  },
+  {
     slug: 'millet-dosas',
     prompt: 'A lacy, reddish-brown millet ragi dosa folded over yellow potato masala on a banana leaf, with a small steel bowl of coconut chutney.',
   },
